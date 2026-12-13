@@ -1,199 +1,114 @@
-
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import './App.css'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
 function App() {
   const [prompt, setPrompt] = useState('')
-  const [attachments, setAttachments] = useState([])
-  const [showAttachMenu, setShowAttachMenu] = useState(false)
   const [message, setMessage] = useState('')
   const [results, setResults] = useState([])
   const [isGenerating, setIsGenerating] = useState(false)
   const [showHistory, setShowHistory] = useState(false)
   const [historyItems, setHistoryItems] = useState([])
 
-  const photoInput = useRef(null)
-  const pdfInput = useRef(null)
-  const pptInput = useRef(null)
-  const attachMenuRef = useRef(null)
+  const handleGenerate = async () => {
+    if (isGenerating) return
 
-  useEffect(() => {
-    if (!showAttachMenu) return
+    if (!prompt.trim()) {
+      setMessage('Please enter your idea first.')
+      return
+    }
 
-    const handleOutsideClick = (event) => {
-      if (
-        attachMenuRef.current &&
-        !attachMenuRef.current.contains(event.target)
-      ) {
-        setShowAttachMenu(false)
+    setIsGenerating(true)
+    setMessage('')
+
+    try {
+      const response = await fetch('http://localhost:5050/api/generate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ prompt }),
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Something went wrong.')
       }
-    }
 
-    const handleEscape = (event) => {
-      if (event.key === 'Escape') {
-        setShowAttachMenu(false)
+      if (!Array.isArray(data.prompts) || data.prompts.length !== 3) {
+        throw new Error('The server did not return three prompts. Please try again.')
       }
+
+      setResults(data.prompts)
+      setMessage('Your three prompts are ready!')
+    } catch (error) {
+      console.error('Generation error:', error)
+      setMessage(error.message || 'Unable to generate prompts. Please try again.')
+    } finally {
+      setIsGenerating(false)
+    }
+  }
+
+
+  const handleOpenHistory = () => {
+    try {
+      const history = JSON.parse(
+        localStorage.getItem('riteprompt-history') || '[]'
+      )
+
+      setHistoryItems(history)
+      setShowHistory(true)
+    } catch (error) {
+      setMessage('Unable to load your history.')
+    }
+  }
+
+  const handleSaveGeneration = () => {
+    if (!prompt.trim() || results.length !== 3) {
+      setMessage('Generate three prompts before saving.')
+      return
     }
 
-    document.addEventListener('pointerdown', handleOutsideClick)
-    document.addEventListener('keydown', handleEscape)
-
-    return () => {
-      document.removeEventListener('pointerdown', handleOutsideClick)
-      document.removeEventListener('keydown', handleEscape)
-    }
-  }, [showAttachMenu])
-
-  const handleFilesSelected = (event) => {
-    const selectedFiles = Array.from(event.target.files || [])
-    const remainingSlots = 10 - attachments.length
-    const filesToAdd = selectedFiles.slice(0, remainingSlots)
-
-    const newAttachments = filesToAdd.map((file) => ({
-      file,
-      name: file.name,
-      preview: file.type.startsWith('image/')
-        ? URL.createObjectURL(file)
-        : null,
-      type: file.type.startsWith('image/')
-        ? 'image'
-        : file.type === 'application/pdf'
-          ? 'pdf'
-          : 'ppt',
-    }))
-
-    setAttachments((previous) => [...previous, ...newAttachments])
-
-    if (selectedFiles.length > remainingSlots) {
-      setMessage('You can attach up to 10 files.')
-    } else {
-      setMessage('')
+    const savedGeneration = {
+      id: Date.now(),
+      originalIdea: prompt,
+      prompts: results,
+      savedAt: new Date().toISOString(),
     }
 
-    event.target.value = ''
-  }
+    try {
+      const history = JSON.parse(
+        localStorage.getItem('riteprompt-history') || '[]'
+      )
 
-  const removeAttachment = (index) => {
-    setAttachments((previous) => {
-      const item = previous[index]
-      if (item.preview) URL.revokeObjectURL(item.preview)
-      return previous.filter((_, i) => i !== index)
-    })
-  }
+      history.unshift(savedGeneration)
 
+      localStorage.setItem(
+        'riteprompt-history',
+        JSON.stringify(history)
+      )
 
-const handleGenerate = async () => {
-  if (isGenerating) return
-
-  if (!prompt.trim()) {
-    setMessage('Please enter your idea first.')
-    return
-  }
-
-  setIsGenerating(true)
-  setMessage('')
-
-  try {
-    const response = await fetch('http://localhost:5050/api/generate', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ prompt }),
-    })
-
-    const data = await response.json()
-
-    if (!response.ok) {
-      throw new Error(data.error || 'Something went wrong.')
+      setMessage('Generation saved to your history!')
+      setTimeout(() => {
+        setMessage('')
+      }, 4000)
+    } catch (error) {
+      setMessage('Unable to save this generation.')
     }
-
-    if (!Array.isArray(data.prompts) || data.prompts.length !== 3) {
-      throw new Error('The server did not return three prompts. Please try again.')
-    }
-
-    setResults(data.prompts)
-    setMessage('Your three prompts are ready!')
-  } catch (error) {
-    console.error('Generation error:', error)
-    setMessage(error.message || 'Unable to generate prompts. Please try again.')
-  } finally {
-    setIsGenerating(false)
-  }
-}
-
-const handleOpenHistory = () => {
-  try {
-    const history = JSON.parse(
-      localStorage.getItem('riteprompt-history') || '[]'
-    )
-
-    setHistoryItems(history)
-    setShowHistory(true)
-  } catch (error) {
-    setMessage('Unable to load your history.')
-  }
-}
-
-const handleSaveGeneration = () => {
-  if (!prompt.trim() || results.length !== 3) {
-    setMessage('Generate three prompts before saving.')
-    return
   }
 
-  const savedGeneration = {
-    id: Date.now(),
-    originalIdea: prompt,
-    prompts: results,
-    savedAt: new Date().toISOString(),
+  const handleNewPrompt = () => {
+    // Clear the original idea
+    setPrompt('')
+
+    // Clear the three generated prompts
+    setResults([])
+
+    // Clear messages
+    setMessage('')
   }
-
-  try {
-    const history = JSON.parse(
-      localStorage.getItem('riteprompt-history') || '[]'
-    )
-
-    history.unshift(savedGeneration)
-
-    localStorage.setItem(
-      'riteprompt-history',
-      JSON.stringify(history)
-    )
-
-    setMessage('Generation saved to your history!')
-    setTimeout(() => {
-      setMessage('')
-    }, 3000)
-  } catch (error) {
-    setMessage('Unable to save this generation.')
-  }
-}
-
-const handleNewPrompt = () => {
-  // Clear the original idea
-  setPrompt('')
-
-  // Clear the three generated prompts
-  setResults([])
-
-  // Clear messages
-  setMessage('')
-
-  // Remove attached files and release image previews
-  attachments.forEach((item) => {
-    if (item.preview) URL.revokeObjectURL(item.preview)
-  })
-
-  setAttachments([])
-  setShowAttachMenu(false)
-
-  // Reset file inputs so the same files can be selected again
-  if (photoInput.current) photoInput.current.value = ''
-  if (pdfInput.current) pdfInput.current.value = ''
-  if (pptInput.current) pptInput.current.value = ''
-}
 
   return (
     <div className="app-container">
@@ -237,133 +152,11 @@ const handleNewPrompt = () => {
                 setPrompt(e.target.value)
                 setMessage('')
               }}
-              placeholder="I want to create a website that helps students..."
+              placeholder="I want to create....."
             />
-
-            {attachments.length > 0 && (
-              <div className="attachment-list">
-                {attachments.map((item, index) => (
-                  <div className="attachment-item" key={`${item.name}-${index}`}>
-                    {item.preview ? (
-                      <img src={item.preview} alt={item.name} />
-                    ) : (
-                      <span className={`file-icon ${item.type}`}>
-                        {item.type === 'pdf' ? 'PDF' : 'PPT'}
-                      </span>
-                    )}
-
-                    <span className="attachment-name" title={item.name}>
-                      {item.name}
-                    </span>
-
-                    <button
-                      type="button"
-                      className="remove-attachment"
-                      onClick={() => removeAttachment(index)}
-                      aria-label={`Remove ${item.name}`}
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="composer-toolbar">
-              <div className="attach-menu-wrapper" ref={attachMenuRef}>
-                <button
-                  type="button"
-                  className="attach-button"
-                  onClick={() => setShowAttachMenu((previous) => !previous)}
-                  aria-label="Attach files"
-                  title="Attach files"
-                >
-                  +
-                </button>
-
-                {showAttachMenu && (
-                  <div className="attach-menu">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowAttachMenu(false)
-                        photoInput.current?.click()
-                      }}
-                    >
-                      <span>▧</span>
-                      <span>
-                        <strong>Add photos or files</strong>
-                        <small>PNG, JPG, WEBP</small>
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowAttachMenu(false)
-                        pdfInput.current?.click()
-                      }}
-                    >
-                      <span>▤</span>
-                      <span>
-                        <strong>Add PDF</strong>
-                        <small>PDF documents</small>
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowAttachMenu(false)
-                        pptInput.current?.click()
-                      }}
-                    >
-                      <span>▧</span>
-                      <span>
-                        <strong>Add PowerPoint</strong>
-                        <small>PPT, PPTX</small>
-                      </span>
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              <span className="attachment-count">
-                {attachments.length}/10
-              </span>
-            </div>
           </div>
 
-          <input
-            ref={photoInput}
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            multiple
-            hidden
-            onChange={handleFilesSelected}
-          />
-
-          <input
-            ref={pdfInput}
-            type="file"
-            accept=".pdf,application/pdf"
-            multiple
-            hidden
-            onChange={handleFilesSelected}
-          />
-
-          <input
-            ref={pptInput}
-            type="file"
-            accept=".ppt,.pptx,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation"
-            multiple
-            hidden
-            onChange={handleFilesSelected}
-          />
-
           <div className="input-footer">
-
-
             <button
               type="button"
               className="generate-button"
@@ -372,10 +165,14 @@ const handleNewPrompt = () => {
             >
               {isGenerating ? 'Generating...' : 'Generate prompts'}
             </button>
-
           </div>
 
-          {message && <p className="status-message">{message}</p>}
+          {message && (
+            <div className="status-message">
+              <span className="status-check">✓</span>
+              <span>{message}</span>
+            </div>
+          )}
         </section>
 
         <section className="results-section">

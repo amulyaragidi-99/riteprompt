@@ -20,21 +20,23 @@ const ai = new OpenAI({
 app.use(cors())
 app.use(express.json({ limit: '20mb' }))
 
+
 app.get('/', (req, res) => {
   res.send('RitePrompt backend is running!')
 })
 
 app.post('/api/generate', async (req, res) => {
   try {
-    const { prompt } = req.body
+    const prompt = req.body.prompt || ''
 
-    if (!prompt || !prompt.trim()) {
+    if (!prompt.trim()) {
       return res.status(400).json({
         error: 'Please enter your idea first.',
       })
     }
 
     const instruction = `
+
 You are RitePrompt, an intelligent prompt-engineering assistant.
 
 Your job is to transform the user's rough idea into exactly THREE complete, independent, high-quality prompts that can be copied directly into an AI tool.
@@ -211,6 +213,7 @@ Return ONLY a valid JSON object in this exact format:
 Do not return Markdown, introductions, explanations, or any text outside the JSON object.
 
 USER'S ORIGINAL IDEA:
+
 ${prompt}
 `
 
