@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import './App.css'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -10,6 +10,15 @@ function App() {
   const [isGenerating, setIsGenerating] = useState(false)
   const [showHistory, setShowHistory] = useState(false)
   const [historyItems, setHistoryItems] = useState([])
+  const [showSplash, setShowSplash] = useState(true)
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setShowSplash(false)
+    }, 4000)
+
+    return () => clearTimeout(timer)
+  }, [])
 
   const handleGenerate = async () => {
     if (isGenerating) return
@@ -111,7 +120,22 @@ function App() {
   }
 
   return (
-    <div className="app-container">
+    <>
+      {showSplash && (
+        <div className="splash-screen">
+          <div className="splash-brand">
+            <span className="splash-initial">🆁</span>
+            <span className="splash-word">itePrompt</span>
+          </div>
+
+          <p className="splash-subtitle">
+            Your thought. The right prompt.
+          </p>
+        </div>
+      )}
+
+      <div className="app-container">
+
       <header className="navbar">
         <a href="/" className="brand">
           <span className="brand-icon">R</span>
@@ -314,6 +338,7 @@ function App() {
         <span>Your thought. The right prompt.</span>
       </footer>
     </div>
+    </>
   )
 }
 
