@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import './App.css'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -11,6 +11,19 @@ function App() {
   const [showHistory, setShowHistory] = useState(false)
   const [historyItems, setHistoryItems] = useState([])
   const [showSplash, setShowSplash] = useState(true)
+  const messageTimeoutRef = useRef(null)
+
+  const showTemporaryMessage = (text, duration = 3000) => {
+    if (messageTimeoutRef.current) {
+      clearTimeout(messageTimeoutRef.current)
+    }
+
+    setMessage(text)
+
+    messageTimeoutRef.current = setTimeout(() => {
+      setMessage('')
+    }, duration)
+  }
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -51,7 +64,7 @@ function App() {
       }
 
       setResults(data.prompts)
-      setMessage('Your three prompts are ready!')
+      showTemporaryMessage('Your three prompts are ready!')
     } catch (error) {
       console.error('Generation error:', error)
       setMessage(error.message || 'Unable to generate prompts. Please try again.')
@@ -99,10 +112,7 @@ function App() {
         JSON.stringify(history)
       )
 
-      setMessage('Generation saved to your history!')
-      setTimeout(() => {
-        setMessage('')
-      }, 4000)
+      showTemporaryMessage('Generation saved to your history!', 4000)
     } catch (error) {
       setMessage('Unable to save this generation.')
     }
